@@ -71,12 +71,20 @@ const App = {
         });
     },
 
-    handleAuthStateChange(session) {
+    async handleAuthStateChange(session) {
         this.state.session = session;
         const loginScreen = document.getElementById('login-screen');
         const appContainer = document.getElementById('app-container');
 
         if (session) {
+            // Check if user is authorized
+            const isAuthorized = await this.checkUserAuthorization(session.user.email);
+            if (!isAuthorized) {
+                this.toast('Acceso denegado: Usuario no autorizado.', 'error');
+                await this.signOut();
+                return;
+            }
+
             loginScreen.style.display = 'none';
             appContainer.style.display = 'flex';
             this.loadData();
@@ -85,6 +93,21 @@ const App = {
             loginScreen.style.display = 'flex';
             appContainer.style.display = 'none';
             this.nodes.viewContainer.innerHTML = '';
+        }
+    },
+
+    async checkUserAuthorization(email) {
+        if (!this.supabase) return false;
+        try {
+            const { data, error } = await this.supabase
+                .from('authorized_users')
+                .select('email')
+                .eq('email', email)
+                .maybeSingle();
+            
+            return !!data;
+        } catch (err) {
+            return false;
         }
     },
 
